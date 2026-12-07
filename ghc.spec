@@ -18,11 +18,18 @@ Source0:	%{name}.rpmlintrc
 BuildRequires:	%{ghc_cmd} >= %{version}
 BuildRequires:	gcc
 BuildRequires:	lld
+# The driver links every program with -lgmp and -lnuma. The
+# unversioned symlinks come from the devel packages. ghc914's
+# runtime requires do not pull them in.
+BuildRequires:	pkgconfig(gmp)
+BuildRequires:	pkgconfig(numa)
 Requires:	%{ghc_cmd} >= %{version}
 # host-gcc execs /usr/bin/gcc. The driver links with ld.lld.
 Requires:	gcc
 Requires:	gcc-c++
 Requires:	lld
+Requires:	pkgconfig(gmp)
+Requires:	pkgconfig(numa)
 # 8.2.2 shipped these beside the ghc package.
 Obsoletes:	ghc-prof < %{version}
 Obsoletes:	ghc-doc < %{version}
