@@ -1,0 +1,5 @@
+# Command wrappers. ghc914 ships no manual pages for these names.
+# ghc-prof, ghc-doc, and ghc-devel were the 8.2.2 subpackages. They
+# are gone on purpose, so the obsoletes do not provide replacements.
+addFilter("W: no-manual-page-for-binary")
+addFilter("W: obsolete-not-provided")

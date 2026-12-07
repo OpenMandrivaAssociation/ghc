@@ -1,259 +1,162 @@
-Summary:	The Glasgow Haskell Compiler
+%global debug_package %{nil}
+%global ghc_cmd ghc914
+%global ghc_pkg_cmd ghc-pkg914
+Summary:	Glasgow Haskell Compiler
 Name:		ghc
-Version:	8.2.2
+Version:	9.14.2
 Release:	1
-License:	BSD
+License:	BSD-3-Clause
 Group:		Development/Other
-Url:		https://haskell.org/ghc/
-Source0:	http://haskell.org/ghc/dist/%{version}/ghc-%{version}-src.tar.xz
-Source1:	http://haskell.org/ghc/dist/%{version}/ghc-%{version}-testsuite.tar.xz
-# Ugly, but GHC requires itself to build. Since we can't rely on
-# a previous package, got to bundle upstream's binary packages for now.
-Source10:	https://downloads.haskell.org/~ghc/%{version}/ghc-%{version}-i386-deb8-linux.tar.xz
-Source11:	https://downloads.haskell.org/~ghc/%{version}/ghc-%{version}-x86_64-deb8-linux-dwarf.tar.xz
-Source12:	https://downloads.haskell.org/~ghc/%{version}/ghc-%{version}-armv7-deb8-linux.tar.xz
-Source13:	https://downloads.haskell.org/~ghc/%{version}/ghc-%{version}-aarch64-deb8-linux.tar.xz
-# RPM integration...
-Source20:	haskell.attr
-Source21:	haskelldeps.sh
-Source22:	haskell.macros
-
-Patch0:		ghc-8.2.2-compile.patch
-Patch1:		https://src.fedoraproject.org/rpms/ghc/raw/master/f/D4159.patch
-Patch2:		https://src.fedoraproject.org/rpms/ghc/raw/master/f/ghc-Cabal-install-PATH-warning.patch
-Patch3:		https://src.fedoraproject.org/rpms/ghc/raw/master/f/ghc-Debian-no-missing-haddock-file-warning.patch
-Patch4:		https://src.fedoraproject.org/rpms/ghc/raw/master/f/ghc-Debian-reproducible-tmp-names.patch
-Patch5:		https://src.fedoraproject.org/rpms/ghc/raw/master/f/ghc-Debian-x32-use-native-x86_64-insn.patch
-Patch6:		https://src.fedoraproject.org/rpms/ghc/raw/master/f/ghc-gen_contents_index-haddock-path.patch
-# FIXME we shouldn't do this, it's a workaround for building docs
-# barfing. Should fix it properly at some point.
-Patch7:		ghc-8.2.2-disable-docs.patch
+Url:		https://www.haskell.org/ghc/
+# ghc is always the newest packaged compiler. This version selects
+# ghc914. To move it, set ghc_cmd, ghc_pkg_cmd, and Version to the
+# new compiler. ghc98, ghc912, ghc7.0, and the earlier hops do not
+# provide these command names. They exist only to bootstrap the next
+# compiler.
+ExclusiveArch:	x86_64 znver1
+Source0:	%{name}.rpmlintrc
+BuildRequires:	%{ghc_cmd} >= %{version}
+BuildRequires:	gcc
+BuildRequires:	lld
+Requires:	%{ghc_cmd} >= %{version}
+# host-gcc execs /usr/bin/gcc. The driver links with ld.lld.
 Requires:	gcc
-#BuildRequires:	alex >= 2.0
-#BuildRequires:	dblatex
-BuildRequires:	autoconf
-BuildRequires:	automake
-BuildRequires:	libtool-base
-BuildRequires:	slibtool
-BuildRequires:	make
-BuildRequires:	docbook-dtd42-xml
-#BuildRequires:	ghc
-#BuildRequires:	happy >= 1.15
-BuildRequires:	texlive
-BuildRequires:	texlive-xetex
-BuildRequires:	texlive-bibtopic
-BuildRequires:	update-alternatives
-#BuildRequires:	ghc-devel
-BuildRequires:	gmp-devel
-BuildRequires:	readline-devel
-BuildRequires:	pkgconfig(glut)
-BuildRequires:	python-sphinx
-BuildRequires:	perl
-Requires:	gmp-devel
+Requires:	gcc-c++
+Requires:	lld
+# 8.2.2 shipped these beside the ghc package.
+Obsoletes:	ghc-prof < %{version}
+Obsoletes:	ghc-doc < %{version}
+Obsoletes:	ghc-devel < %{version}
 
 %description
-Haskell is the standard lazy purely functional programming language.
-The current language version is Haskell 98, agreed in December 1998,
-with a revised version published in January 2003.
-
-GHC is a state-of-the-art programming suite for Haskell. Included is
-an optimising compiler generating good code for a variety of
-platforms, together with an interactive system for convenient, quick
-development. The distribution includes space and time profiling
-facilities, a large collection of libraries, and support for various
-language extensions, including concurrency, exceptions, and foreign
-language interfaces (C, C++, whatever).
-
-A wide variety of Haskell related resources (tutorials, libraries,
-specifications, documentation, compilers, interpreters, references,
-contact information, links to research groups) are available from the
-Haskell home page at http://haskell.org/.
-
-%files -f rpm-noprof-lib-files
-%{_mandir}/man1/ghc.1*
-%{_bindir}/ghc
-%{_bindir}/ghc-%{version}
-%{_bindir}/ghc-pkg
-%{_bindir}/ghc-pkg-%{version}
-%{_bindir}/ghci
-%{_bindir}/ghci-%{version}
-%{_bindir}/hp2ps
-%{_bindir}/hpc
-%{_bindir}/hsc2hs
-%{_bindir}/hsc2hs-ghc
-%{_bindir}/hsc2hs-%{version}
-%{_bindir}/runghc
-%{_bindir}/runghc-%{version}
-%{_bindir}/runhaskell
-
-%{_rpmconfigdir}/fileattrs/haskell.attr
-%{_rpmconfigdir}/haskelldeps.sh
-%{_sysconfdir}/rpm/macros.d/haskell.macros
-
-
-%post
-# Alas, GHC, Hugs and nhc all come with different set of tools in addition to
-# a runFOO:
-#
-#   * GHC:  hsc2hs
-#   * Hugs: hsc2hs, cpphs
-#   * nhc:  cpphs
-#
-# Therefore it is currently not possible to use --slave below to form link
-# groups under a single name 'runhaskell'. Either these tools should be
-# disentangled from the Haskell implementations or all implementations should
-# have the same set of tools. *sigh*
-update-alternatives --install %{_bindir}/runhaskell runhaskell %{_bindir}/runghc     500
-/usr/bin/ghc-pkg recache
-
-%preun
-if test "$1" = 0; then
-  update-alternatives --remove runhaskell %{_bindir}/runghc
-fi
-
-#----------------------------------------------------------------------------
-
-%package prof
-Summary:	Profiling libraries for GHC
-Group:		Development/Other
-Requires:	%{name} = %{EVRD}
-
-%description prof
-Profiling libraries for Glorious Glasgow Haskell Compilation System (GHC).
-They should be installed when GHC's profiling subsystem is needed.
-
-%files prof -f rpm-prof-lib-files
-
-#----------------------------------------------------------------------------
-
-%package doc
-Summary:	Documentation for the Glasgow Haskell Compiler
-Group:		Books/Computer books
-Requires:	%{name} = %{EVRD}
-
-%description doc
-Documentation for the Glasgow Haskell Compiler.
-
-%files doc
-%{_docdir}/%{name}
-
-#----------------------------------------------------------------------------
-
-%package devel
-Summary:	GHC development libraries
-Group:		Development/Other
-Requires:	%{name} = %{EVRD}
-Requires:	pkgconfig(libffi)
-
-%description devel
-This is a meta-package for all the development library packages in GHC
-except the ghc library, which is installed by the toplevel ghc metapackage.
-
-%files devel -f rpm-devel-files
-
-#----------------------------------------------------------------------------
+The ghc command is the newest packaged GHC. This build is GHC %{version}
+from the %{ghc_cmd} package. Updating ghc moves the command to the newer
+compiler. ghc98, ghc912, ghc7.0, and the earlier hops are only for
+bootstrapping the next compiler. They do not provide ghc.
 
 %prep
-%setup -q -b1
-%autopatch -p1
-
-%ifarch %{ix86}
-tar xf %{S:10}
-%else
-%ifarch x86_64
-tar xf %{S:11}
-%else
-%ifarch %{arm}
-tar xf %{S:12}
-%else
-%ifarch %{armx}
-tar xf %{S:13}
-%else
-echo "ghc needs itself to build. Please find a binary somewhere or port."
-exit 1
-%endif
-%endif
-%endif
-%endif
-
+	true
 
 %build
-TOP="$(pwd)"
-cd %{name}-%{version}
-./configure --prefix=${TOP}/prebuilt
-make install
-cd ..
-rm -rf %{name}-%{version}
-export PATH=${TOP}/prebuilt/bin:${PATH}
-
-# simulate old texlive behavior for processing backslashes in urls in the
-# docbooks. see f.e.: http://bugs.debian.org/cgi-bin/bugreport.cgi?bug=563659
-export DBLATEX_OPTS="--param=texlive.version=2009"
-# makeindex (called by dblatex) by default does not work with absolute paths
-export openout_any=r
-export CFLAGS="%{optflags}"
-# executable-stack rpmlint error
-export LDFLAGS="%{optflags} -Wl,-z,noexecstack"
-
-autoreconf -vif
-./configure \
-	--prefix=%{_prefix} \
-	--mandir=%{_mandir} \
-	--libdir=%{_libdir} \
-	--with-system-libffi \
-	--disable-ld-override
-
-cat >mk/build.mk <<'EOF'
-BuildFlavour=quick-llvm
-EOF
-
-%make
+	true
 
 %install
-# This is a cruel hack: There seems to be no way to install the Haddock
-# documentation into the build directory, because DESTDIR is alway prepended.
-# Furthermore, rpm removes the target documentation directory before the doc
-# macros are processed. Therefore we have to copy things back into safety... :-P
-# The right thing would be being able to install directly into the build tree.
-make DESTDIR=%{buildroot} docdir=%{_datadir}/doc/packages/%{name} HADDOCK_DOCS=NO install
+	set -eu
+	mkdir -p %{buildroot}%{_bindir}
+	cat > %{buildroot}%{_bindir}/ghc << 'EOF'
+#!/bin/sh
+exec %{_bindir}/%{ghc_cmd} "$@"
+EOF
+	cat > %{buildroot}%{_bindir}/ghc-pkg << 'EOF'
+#!/bin/sh
+exec %{_bindir}/%{ghc_pkg_cmd} "$@"
+EOF
+	cat > %{buildroot}%{_bindir}/ghci << 'EOF'
+#!/bin/sh
+exec %{_bindir}/%{ghc_cmd} --interactive "$@"
+EOF
+	cat > %{buildroot}%{_bindir}/runghc << 'EOF'
+#!/bin/sh
+libdir=$(%{_bindir}/%{ghc_cmd} --print-libdir) || exit 1
+top=${libdir%%/*}
+exec "$top/bin/runghc" "$@"
+EOF
+	cat > %{buildroot}%{_bindir}/haddock << 'EOF'
+#!/bin/sh
+libdir=$(%{_bindir}/%{ghc_cmd} --print-libdir) || exit 1
+top=${libdir%%/*}
+exec "$top/bin/haddock" "$@"
+EOF
+	cat > %{buildroot}%{_bindir}/hp2ps << 'EOF'
+#!/bin/sh
+libdir=$(%{_bindir}/%{ghc_cmd} --print-libdir) || exit 1
+top=${libdir%%/*}
+exec "$top/bin/hp2ps" "$@"
+EOF
+	cat > %{buildroot}%{_bindir}/hpc << 'EOF'
+#!/bin/sh
+libdir=$(%{_bindir}/%{ghc_cmd} --print-libdir) || exit 1
+top=${libdir%%/*}
+exec "$top/bin/hpc" "$@"
+EOF
+	cat > %{buildroot}%{_bindir}/hsc2hs << 'EOF'
+#!/bin/sh
+set -eu
+libdir=$(%{_bindir}/%{ghc_cmd} --print-libdir)
+top=${libdir%%/*}
+rtsinc=
+for d in "$libdir"/*/rts-*/include; do
+	if [ -f "$d/HsFFI.h" ]; then
+		rtsinc=$d
+		break
+	fi
+done
+if [ -z "$rtsinc" ]; then
+	echo "ghc: rts include not found under $libdir" >&2
+	exit 1
+fi
+exec "$top/bin/hsc2hs" --template="$libdir/template-hsc.h" --lflag=-fuse-ld=lld "$@" -I"$rtsinc"
+EOF
+	chmod 755 \
+		%{buildroot}%{_bindir}/ghc \
+		%{buildroot}%{_bindir}/ghc-pkg \
+		%{buildroot}%{_bindir}/ghci \
+		%{buildroot}%{_bindir}/runghc \
+		%{buildroot}%{_bindir}/haddock \
+		%{buildroot}%{_bindir}/hp2ps \
+		%{buildroot}%{_bindir}/hpc \
+		%{buildroot}%{_bindir}/hsc2hs
+	ln -s runghc %{buildroot}%{_bindir}/runhaskell
+	set +u
 
-mkdir -p %{buildroot}%{_docdir}/%{name}
-mv %{buildroot}%{_docdir}/packages/%{name} %{buildroot}%{_docdir}/%{name}/packages
-rm -rf %{buildroot}%{_docdir}/packages
+%pre
+	if command -v update-alternatives >/dev/null 2>&1; then
+		update-alternatives --remove runhaskell %{_bindir}/runghc >/dev/null 2>&1 || :
+	fi
 
-mv %{buildroot}%{_prefix}/bin/hsc2hs %{buildroot}%{_prefix}/bin/hsc2hs-%{version}
-ln -s hsc2hs-%{version} %{buildroot}%{_prefix}/bin/hsc2hs-ghc
-ln -s hsc2hs-%{version} %{buildroot}%{_prefix}/bin/hsc2hs
+%files
+%{_bindir}/ghc
+%{_bindir}/ghci
+%{_bindir}/ghc-pkg
+%{_bindir}/runghc
+%{_bindir}/runhaskell
+%{_bindir}/haddock
+%{_bindir}/hsc2hs
+%{_bindir}/hp2ps
+%{_bindir}/hpc
 
-# RPM integration
-install -m644 %{S:20} -D %{buildroot}%{_rpmconfigdir}/fileattrs/haskell.attr
-install -m755 %{S:21} -D %{buildroot}%{_rpmconfigdir}/haskelldeps.sh
-install -m644 %{S:22} -D %{buildroot}%{_sysconfdir}/rpm/macros.d/haskell.macros
-
-# FIXME continued workaround for not being able to build docs -- let's just steal
-# them from the prebuilt version for now...
-mkdir -p %{buildroot}%{_mandir}
-cp -a prebuilt/share/man/man1 %{buildroot}%{_mandir}
-mkdir -p %{buildroot}%{_docdir}/%{name}/html
-cp -a prebuilt/share/doc/%{name}-%{version}/html/users_guide %{buildroot}%{_docdir}/%{name}/html/
-cp -a prebuilt/share/doc/%{name}-%{version}/users_guide.pdf %{buildroot}%{_docdir}/%{name}/
-
-# generate the file list for lib/ _excluding_ all files needed for profiling
-# only
-#
-# * generating file lists in a BUILD_ROOT spec is a bit tricky: the file list
-#   has to contain complete paths, _but_ without the BUILD_ROOT, we also do
-#   _not_ want have directory names in the list; furthermore, we have to make
-#   sure that any leading / is removed from % {_prefix}/lib, as find has to
-#   interpret the argument as a relative path; however, we have to include the
-#   leading / again in the final file list (otherwise, rpm complains)
-# * isn't there an easier way to do all this?
-#
-dir=`pwd`
-cd %{buildroot}
-libdir=`echo %{_libdir} | sed 's|^/||'`
-find $libdir ! -type d ! -name '*.p_hi' ! -name '*_p.a' ! -name 'libffi.so*' ! -name '*.a' ! -name '*.h' -print | sed 's|^|/|' > $dir/rpm-noprof-lib-files
-find $libdir ! -type d -name '*.p_hi' -print | sed 's|^|/|' > $dir/rpm-prof-lib-files
-find $libdir ! -type d \( -name '*.a' -or -name '*.h' \) -print | sed 's|^|/|' > $dir/rpm-devel-files
-cd $dir
-
+%check
+	set -eu
+	export PATH=%{buildroot}%{_bindir}:$PATH
+	hash -r
+	command -v ghc | grep -q '%{buildroot}'
+	test "$(ghc --numeric-version | tr -d '[:space:]')" = "%{version}"
+	test "$(ghc --numeric-version | tr -d '[:space:]')" = "%{version}"
+	ghc-pkg --version | grep -q '%{version}'
+	ghc-pkg list --global | grep -q 'base-'
+	grep -q '%{_bindir}/%{ghc_cmd}' %{buildroot}%{_bindir}/ghc
+	grep -q 'print-libdir' %{buildroot}%{_bindir}/runghc
+	grep -q 'template-hsc.h' %{buildroot}%{_bindir}/hsc2hs
+	d=%{_builddir}/ghc-check
+	rm -rf "$d"
+	mkdir -p "$d"
+	cd "$d"
+	cat > Main.hs << 'EOF'
+main :: IO ()
+main = putStrLn "ok"
+EOF
+	ghc -v0 Main.hs -o mainprog
+	test "$(./mainprog)" = "ok"
+	printf 'main = putStrLn "rok"\n' > R.hs
+	test "$(runghc R.hs)" = "rok"
+	test "$(runhaskell R.hs)" = "rok"
+	test "$(ghci -ignore-dot-ghci -e 'putStrLn "iok"')" = "iok"
+	cat > T.hsc << 'EOF'
+module Main where
+main = putStrLn "hsc-ok"
+EOF
+	hsc2hs T.hsc
+	ghc -v0 T.hs -o tprog
+	test "$(./tprog)" = "hsc-ok"
+	haddock --version | grep -q Haddock
+	set +u
